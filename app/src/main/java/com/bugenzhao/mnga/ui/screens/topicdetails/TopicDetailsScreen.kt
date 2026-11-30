@@ -103,6 +103,7 @@ import com.bugenzhao.mnga.model.TopicDetailsActionModel
 import com.bugenzhao.mnga.model.TopicPostLocator
 import com.bugenzhao.mnga.model.VotesModel
 import com.bugenzhao.mnga.model.ViewingImageModel
+import com.bugenzhao.mnga.model.isAnonymous
 import com.bugenzhao.mnga.model.appScope
 import com.bugenzhao.mnga.protos.datamodel.ForumId
 import com.bugenzhao.mnga.protos.datamodel.Post
@@ -630,7 +631,7 @@ fun TopicDetailsScreen(
                         },
                         onAuthorOnly = {
                             if (PlusModel.checkPlus(PlusFeature.AUTHOR_ONLY)) {
-                                val isAnonymous = topic.authorName.anonymous.isNotEmpty()
+                                val isAnonymous = topic.authorName.isAnonymous()
                                 action.navigateToAuthorOnly.value =
                                     if (isAnonymous) {
                                         TopicDetailsActionModel.AuthorOnly.Anonymous(null)
@@ -1051,7 +1052,7 @@ fun TopicDetailsScreen(
             },
             onNavigateAuthorOnly = { post ->
                 val isAnonymous = App.users.localUser(post.authorId)
-                    ?.name?.anonymous?.isNotEmpty() == true
+                    ?.name?.isAnonymous() == true
                 action.navigateToAuthorOnly.value =
                     if (isAnonymous) {
                         TopicDetailsActionModel.AuthorOnly.Anonymous(post.id)
@@ -1069,7 +1070,7 @@ fun TopicDetailsScreen(
 /** Queue an author-only view of the topic for the author of [post]. */
 private fun navigateAuthorOnly(action: TopicDetailsActionModel, post: Post) {
     val isAnonymous = App.users.localUser(post.authorId)
-        ?.name?.anonymous?.isNotEmpty() == true
+        ?.name?.isAnonymous() == true
     action.navigateToAuthorOnly.value =
         if (isAnonymous) {
             TopicDetailsActionModel.AuthorOnly.Anonymous(post.id)

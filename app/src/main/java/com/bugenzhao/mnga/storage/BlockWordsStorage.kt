@@ -3,6 +3,7 @@ package com.bugenzhao.mnga.storage
 import android.content.SharedPreferences
 import com.bugenzhao.mnga.model.PlusFeature
 import com.bugenzhao.mnga.model.PlusModel
+import com.bugenzhao.mnga.model.display
 import com.bugenzhao.mnga.protos.datamodel.BlockWord
 import com.bugenzhao.mnga.protos.datamodel.Topic
 import com.bugenzhao.mnga.protos.datamodel.UserName
@@ -21,8 +22,7 @@ class BlockWordsStorage(private val prefs: SharedPreferences) {
 
         const val userPrefix = "User: "
 
-        fun displayName(user: UserName): String =
-            if (user.anonymous.isNotEmpty()) user.anonymous else user.normal
+        fun displayName(user: UserName): String = user.display()
 
         fun fromUser(user: UserName): BlockWord =
             BlockWord.newBuilder().setWord(userPrefix + displayName(user)).build()

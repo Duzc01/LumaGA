@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bugenzhao.mnga.model.PlusFeature
 import com.bugenzhao.mnga.model.appScope
+import com.bugenzhao.mnga.model.isAnonymous
 import com.bugenzhao.mnga.protos.datamodel.ShortMessage
 import com.bugenzhao.mnga.protos.datamodel.UserName
 import com.bugenzhao.mnga.protos.service.AsyncRequest
@@ -194,7 +195,7 @@ private fun ParticipantsLabel(
             1 -> {
                 val name = names.first()
                 Icon(
-                    if (name.anonymous.isNotEmpty()) Icons.Outlined.TheaterComedy
+                    if (name.isAnonymous()) Icons.Outlined.TheaterComedy
                     else Icons.Filled.Person,
                     contentDescription = null,
                     modifier = Modifier.padding(0.dp),

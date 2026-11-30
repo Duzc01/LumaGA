@@ -87,6 +87,7 @@ import com.bugenzhao.mnga.model.TopicDetailsActionModel
 import com.bugenzhao.mnga.model.VotesModel
 import com.bugenzhao.mnga.model.ViewingImageModel
 import com.bugenzhao.mnga.model.display
+import com.bugenzhao.mnga.model.isAnonymous
 import com.bugenzhao.mnga.protos.datamodel.Device
 import com.bugenzhao.mnga.protos.datamodel.Forum
 import com.bugenzhao.mnga.protos.datamodel.ForumId
@@ -456,7 +457,7 @@ private fun PostRowHeader(
                 DateTimeText(timestampSeconds = post.postDate)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                if (user != null && user.name.anonymous.isEmpty()) {
+                if (user != null && !user.name.isAnonymous()) {
                     UserDetailsLine(user = user, showRegDate = showRegDate)
                 }
                 Spacer(Modifier.weight(1f))
@@ -499,7 +500,9 @@ private fun PostRowAvatar(
 ) {
     AvatarImage(
         url = user?.avatarUrl,
-        name = user?.name?.display()?.ifEmpty { null } ?: post.authorId,
+        name = user?.name?.display()?.ifEmpty { null }
+            ?: com.bugenzhao.mnga.model.anonymousDisplayName(post.authorId)
+            ?: post.authorId,
         size = size,
         modifier = Modifier
             .clip(CircleShape)
@@ -534,7 +537,7 @@ private fun PostRowUserName(
     ) {
         val name = user?.name
         val displayed = when {
-            name == null -> post.authorId
+            name == null -> com.bugenzhao.mnga.model.anonymousDisplayName(post.authorId) ?: post.authorId
             showId -> name.normal.ifEmpty { post.authorId }
             else -> name.display()
         }

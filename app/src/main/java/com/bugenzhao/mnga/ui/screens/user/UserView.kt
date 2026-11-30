@@ -48,6 +48,8 @@ import androidx.compose.ui.unit.dp
 import com.bugenzhao.mnga.App
 import com.bugenzhao.mnga.model.PlusFeature
 import com.bugenzhao.mnga.model.PlusModel
+import com.bugenzhao.mnga.model.display
+import com.bugenzhao.mnga.model.isAnonymous
 import com.bugenzhao.mnga.protos.datamodel.PostContent
 import com.bugenzhao.mnga.protos.datamodel.User
 import com.bugenzhao.mnga.protos.datamodel.UserName
@@ -79,11 +81,11 @@ private val anonymousExample: User by lazy {
         .build()
 }
 
-val User.isAnonymousUser: Boolean get() = name.anonymous.isNotEmpty()
+val User.isAnonymousUser: Boolean get() = name.isAnonymous()
 
 /** `name.display` with an empty-value fallback. */
 val UserName.displayString: String
-    get() = if (anonymous.isNotEmpty()) anonymous else normal
+    get() = display()
 
 /** `User.nameDisplayCompat`: display name with a legacy raw-name fallback. */
 val User.nameDisplayCompat: String

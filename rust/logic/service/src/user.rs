@@ -83,19 +83,21 @@ pub fn extract_user_name(original_name: String) -> UserName {
 
     match user_name.get_normal().strip_prefix(PREFIX) {
         Some(code) if code.len() == 32 => {
+            let part_a_max = (PART_A.chars().count() - 1) as i32;
+            let part_b_max = (PART_B.chars().count() - 1) as i32;
             let mut i = 0;
             let mut anony = String::new();
 
             for j in 0..6 {
                 let char = if j == 0 || j == 3 {
-                    i32::from_str_radix(&code[i..(i + 1)], 16)
-                        .map(|p| p.clamp(0, (PART_A.len() - 1) as i32) as usize)
-                        .ok()
+                    code.get(i..(i + 1))
+                        .and_then(|s| i32::from_str_radix(s, 16).ok())
+                        .map(|p| p.clamp(0, part_a_max) as usize)
                         .and_then(|p| PART_A.chars().nth(p))
                 } else {
-                    i32::from_str_radix(&code[(i - 1)..(i + 1)], 16)
-                        .map(|p| p.clamp(0, (PART_B.len() - 1) as i32) as usize)
-                        .ok()
+                    code.get((i - 1)..(i + 1))
+                        .and_then(|s| i32::from_str_radix(s, 16).ok())
+                        .map(|p| p.clamp(0, part_b_max) as usize)
                         .and_then(|p| PART_B.chars().nth(p))
                 };
                 match char {
@@ -346,6 +348,15 @@ mod test {
         assert_eq!(
             extract_user_name("#anony_8cec9b35cf118bfdbde7e28d6df94143".to_owned()).get_anonymous(),
             "壬宫窦丁钱甄"
+        );
+        // 0xff (255) at PART_B lookup clamps to the last char (index 254, '邝').
+        assert_eq!(
+            extract_user_name("#anony_f85f9c4ff87716bf31a4370daf1e8300".to_owned()).get_anonymous(),
+            "巳俞池戊邝柳"
+        );
+        assert_eq!(
+            extract_user_name("#anony_ffffffffffffffffffffffffffffffff".to_owned()).get_anonymous(),
+            "巳邝邝巳邝邝"
         );
         assert_eq!(
             extract_user_name("#anony_bad".to_owned()).get_anonymous(),

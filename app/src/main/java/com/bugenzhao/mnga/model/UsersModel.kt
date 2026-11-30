@@ -115,9 +115,17 @@ class UsersModel {
 val RemoteUserResponse.userOrNull: User?
     get() = if (hasUser()) user else null
 
+/** Resolved anonymous display name: prefers `anonymous`, falling back to decoding `normal`. */
+fun com.bugenzhao.mnga.protos.datamodel.UserName.resolvedAnonymous(): String =
+    anonymous.ifEmpty { anonymousDisplayName(normal).orEmpty() }
+
+/** True when this user name represents an anonymous NGA identity. */
+fun com.bugenzhao.mnga.protos.datamodel.UserName.isAnonymous(): Boolean =
+    resolvedAnonymous().isNotEmpty()
+
 /** Display name: anonymous representation when present, else the normal name. */
 fun com.bugenzhao.mnga.protos.datamodel.UserName.display(): String =
-    if (anonymous.isNotEmpty()) anonymous else normal
+    resolvedAnonymous().ifEmpty { normal }
 
 private const val ANONY_PREFIX = "#anony_"
 private const val ANONY_PART_A = "甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥"
@@ -131,15 +139,15 @@ private const val ANONY_PART_B = "王李张刘陈杨黄吴赵周徐孙马朱胡�
 fun anonymousDisplayName(raw: String): String? {
     if (!raw.startsWith(ANONY_PREFIX)) return null
     val code = raw.removePrefix(ANONY_PREFIX)
-    if (code.toByteArray().size != 32) return null
+    if (code.length != 32 || code.toByteArray().size != 32) return null
     val anony = StringBuilder()
     var i = 0
     for (j in 0 until 6) {
         val single = j == 0 || j == 3
         val hex = if (single) code.substring(i, i + 1) else code.substring(i - 1, i + 1)
         val table = if (single) ANONY_PART_A else ANONY_PART_B
-        val p = hex.toIntOrNull(16)?.coerceIn(0, table.toByteArray().size - 1) ?: return null
-        anony.append(table.getOrNull(p) ?: return null)
+        val p = hex.toIntOrNull(16)?.coerceIn(0, table.length - 1) ?: return null
+        anony.append(table[p])
         i += 2
     }
     return anony.toString()

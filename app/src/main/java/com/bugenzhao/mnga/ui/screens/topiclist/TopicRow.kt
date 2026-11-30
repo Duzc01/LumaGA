@@ -51,6 +51,7 @@ import com.bugenzhao.mnga.App
 import com.bugenzhao.mnga.model.AvatarUrls
 import com.bugenzhao.mnga.model.NavigationIdentifier
 import com.bugenzhao.mnga.model.display
+import com.bugenzhao.mnga.model.isAnonymous
 import com.bugenzhao.mnga.protos.datamodel.Subject
 import com.bugenzhao.mnga.protos.datamodel.Topic
 import com.bugenzhao.mnga.protos.datamodel.UserName
@@ -426,7 +427,7 @@ private fun TopicMetaBlock(
 ) {
     val name = topicAuthorName(topic)
     val display = name.display()
-    val anonymous = name.anonymous.isNotEmpty()
+    val anonymous = name.isAnonymous()
     val meta = topicMetaColor()
 
     Row(verticalAlignment = Alignment.CenterVertically) {
