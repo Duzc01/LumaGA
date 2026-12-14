@@ -107,7 +107,7 @@
     <string name="share_as_image">Share As Image</string>
     <string name="load_this_page">Load This Page</string>
     <string name="view_video">View Video</string>
-    <string name="always_use_in_app_safari">Always Use In-App Safari</string>
+    <string name="always_use_in_app_webview">Always Use In-App WebView</string>
     <string name="audio">Audio</string>
     <string name="show_topic_subject">Show Topic Subject</string>
     <string name="append">Append</string>

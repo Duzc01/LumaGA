@@ -107,7 +107,7 @@
     <string name="share_as_image">作为图片分享</string>
     <string name="load_this_page">加载本页</string>
     <string name="view_video">查看视频</string>
-    <string name="always_use_in_app_safari">始终使用内置 Safari</string>
+    <string name="always_use_in_app_webview">始终使用内置 WebView</string>
     <string name="audio">音频</string>
     <string name="show_topic_subject">显示话题标题</string>
     <string name="append">追加编辑</string>

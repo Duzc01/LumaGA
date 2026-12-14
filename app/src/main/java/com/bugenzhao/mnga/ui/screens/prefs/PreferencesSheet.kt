@@ -252,7 +252,7 @@ fun PreferencesSheet(onDismiss: () -> Unit, navigator: Navigator? = null) {
                         onChange = { prefs.alwaysPortraitOnPhone.value = it },
                     )
                     SwitchRow(
-                        title = L.str(context, "Always Use In-App Safari"),
+                        title = L.str(context, "Always Use In-App WebView"),
                         checked = useInAppSafari,
                         onChange = { prefs.useInAppSafari.value = it },
                     )

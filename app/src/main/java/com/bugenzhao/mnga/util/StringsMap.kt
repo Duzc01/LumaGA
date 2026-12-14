@@ -110,7 +110,7 @@ object StringsMap {
         "Share As Image" to "share_as_image",
         "Load This Page" to "load_this_page",
         "View Video" to "view_video",
-        "Always Use In-App Safari" to "always_use_in_app_safari",
+        "Always Use In-App WebView" to "always_use_in_app_webview",
         "Audio" to "audio",
         "Show Topic Subject" to "show_topic_subject",
         "Append" to "append",
