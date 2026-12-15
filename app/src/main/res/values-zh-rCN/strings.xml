@@ -447,5 +447,9 @@
     <string name="font_preview_post_quote">引用回复内容也会按比例跟随正文字号一起缩放。</string>
     <string name="font_preview_post_body">帖子正文与行距会根据所选字号自动适配，避免大字号时上下行重叠，让长文阅读更舒适。</string>
     <string name="font_preview_post_code">代码块与辅助标签字号预览</string>
+    <string name="forum_grid_font_size">版块宫格</string>
+    <string name="grid_short">宫格</string>
+    <string name="font_preview_forum_2">游戏综合区</string>
+    <string name="font_preview_forum_3">技术讨论区</string>
     <string name="app_name">LumaGA</string>
 </resources>

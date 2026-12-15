@@ -172,6 +172,7 @@ class PreferencesStorage(private val prefs: SharedPreferences) {
     val colorSchemeRaw = intPref("colorScheme", 0)
     val topicListFontScalePercent = intPref("topicListFontScalePercent", FontScale.DEFAULT_PERCENT)
     val postContentFontScalePercent = intPref("postContentFontScalePercent", FontScale.DEFAULT_PERCENT)
+    val forumGridScalePercent = intPref("forumGridScalePercent", FontScale.DEFAULT_PERCENT)
     val postRowDateTimeStrategyRaw = intPref("postRowDateTimeStrategy", 0)
     val topicDetailsWebApiStrategyRaw = intPref("topicDetailsWebApiStrategyNew", 1)
 

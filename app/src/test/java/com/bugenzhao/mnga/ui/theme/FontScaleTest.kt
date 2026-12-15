@@ -89,6 +89,22 @@ class FontScaleTest {
     }
 
     @Test
+    fun forumGridScalesIconAndLabelTogether() {
+        assertEquals(12f, FontScale.forumGridLabelFontSize(1f).value, 0.01f)
+        assertEquals(36f, FontScale.forumGridIconSize(1f).value, 0.01f)
+
+        assertEquals(18f, FontScale.forumGridLabelFontSize(1.5f).value, 0.01f)
+        assertEquals(54f, FontScale.forumGridIconSize(1.5f).value, 0.01f)
+
+        assertEquals(9.6f, FontScale.forumGridLabelFontSize(0.8f).value, 0.01f)
+        assertEquals(28.8f, FontScale.forumGridIconSize(0.8f).value, 0.01f)
+
+        // Line height stays proportional so enlarged labels do not crowd the row.
+        val labelLineHeight = FontScale.forumGridLabelLineHeight(1.25f).value
+        assertTrue(labelLineHeight > FontScale.forumGridLabelFontSize(1.25f).value * 1.2f)
+    }
+
+    @Test
     fun sliderAnchorLabelAlignsWithDefaultPercentNotMidpoint() {
         // 100% within [80%, 150%] sits at 20/70 (~28.6%), not 50% (115%).
         assertEquals(20f / 70f, FontScale.DEFAULT_FRACTION, 0.0001f)

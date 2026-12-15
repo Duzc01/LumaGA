@@ -89,6 +89,7 @@ import com.bugenzhao.mnga.ui.screens.topiclist.copyToClipboard
 import com.bugenzhao.mnga.ui.screens.topiclist.openInBrowser
 import com.bugenzhao.mnga.ui.screens.topiclist.shareText
 import com.bugenzhao.mnga.storage.FilterMode
+import com.bugenzhao.mnga.ui.theme.FontScale
 import com.bugenzhao.mnga.util.Haptics
 import com.bugenzhao.mnga.util.L
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -139,6 +140,9 @@ fun ForumListScreen(
     val filterMode = FilterMode.fromRaw(showAllRaw)
     val useRemote by App.favoriteForums.useRemote.flow.collectAsState()
     val synced by App.favoriteForums.synced.collectAsState()
+    // Grid cell icon/label scale (Settings -> Font Size -> Forum Grid).
+    val forumGridScalePercent by App.prefs.forumGridScalePercent.flow.collectAsState()
+    val forumGridScale = FontScale.scaleFactor(forumGridScalePercent)
 
     // -- Collapsed category ids, persisted as a string set.
     var collapsedCategories by remember {
@@ -367,6 +371,7 @@ fun ForumListScreen(
                                 onClick = { navigator.push(Route.TopicList(forumId = forum.id)) },
                                 onToggleFavorite = { toggleFavorite(forum) },
                                 onRemove = { toggleFavorite(forum) },
+                                gridScale = forumGridScale,
                                 modifier = Modifier
                                     // Other cells glide into their new slots
                                     // while the lifted one tracks the finger.
@@ -428,6 +433,7 @@ fun ForumListScreen(
                                         contextMenuForum = contextMenuForum,
                                         onContextMenu = { contextMenuForum = it },
                                         onDismissMenu = { contextMenuForum = null },
+                                        gridScale = forumGridScale,
                                         onClick = {
                                             navigator.push(Route.TopicList(forumId = forum.id))
                                         },
@@ -531,6 +537,7 @@ private fun ForumGridCellWithMenu(
     onClick: () -> Unit,
     onToggleFavorite: () -> Unit,
     onRemove: () -> Unit,
+    gridScale: Float = 1f,
     modifier: Modifier = Modifier,
 ) {
     val navID = NavigationIdentifier.ForumID(forum.id)
@@ -542,6 +549,7 @@ private fun ForumGridCellWithMenu(
             // In edit mode the long-press is reserved for drag-reorder.
             onLongClick = if (editMode) null else ({ onContextMenu(forum) }),
             onRemove = onRemove,
+            gridScale = gridScale,
         )
         ForumContextMenu(
             expanded = contextMenuForum == forum,
@@ -558,12 +566,13 @@ private fun ForumGridCellWithMenu(
 
 /** Dense 3-per-row grid cell: forum icon on top, single-line name below. */
 @Composable
-private fun ForumGridCell(
+internal fun ForumGridCell(
     forum: Forum,
     editMode: Boolean,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)?,
     onRemove: () -> Unit,
+    gridScale: Float = 1f,
 ) {
     val context = LocalContext.current
     Box {
@@ -579,10 +588,17 @@ private fun ForumGridCell(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            ForumIcon(iconUrl = forum.iconUrl, name = forum.name, size = 36.dp)
+            ForumIcon(
+                iconUrl = forum.iconUrl,
+                name = forum.name,
+                size = FontScale.forumGridIconSize(gridScale),
+            )
             Text(
                 forum.name,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.copy(
+                    fontSize = FontScale.forumGridLabelFontSize(gridScale),
+                    lineHeight = FontScale.forumGridLabelLineHeight(gridScale),
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

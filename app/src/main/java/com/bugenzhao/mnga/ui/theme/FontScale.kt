@@ -1,6 +1,8 @@
 package com.bugenzhao.mnga.ui.theme
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
@@ -52,6 +54,8 @@ object FontScale {
     const val TOPIC_HEADER_BASE_SP = 22f
     const val POST_NORMAL_BASE_SP = 16f
     const val POST_SMALL_BASE_SP = 15f
+    const val FORUM_GRID_LABEL_BASE_SP = 12f
+    const val FORUM_GRID_ICON_BASE_DP = 36f
 
     /** Clamp and snap a persisted/raw percentage onto the valid 5% grid. */
     fun normalizePercent(raw: Int): Int {
@@ -91,6 +95,16 @@ object FontScale {
 
     fun postBaseFontSize(isSmall: Boolean, scale: Float): TextUnit =
         ((if (isSmall) POST_SMALL_BASE_SP else POST_NORMAL_BASE_SP) * scale).sp
+
+    /** Home forum grid cell label (base 12sp, matches `labelMedium`). */
+    fun forumGridLabelFontSize(scale: Float): TextUnit =
+        (FORUM_GRID_LABEL_BASE_SP * scale).sp
+
+    fun forumGridLabelLineHeight(scale: Float): TextUnit =
+        (FORUM_GRID_LABEL_BASE_SP * scale * 1.33f).sp
+
+    /** Home forum grid icon box, scaled together with the cell label. */
+    fun forumGridIconSize(scale: Float): Dp = (FORUM_GRID_ICON_BASE_DP * scale).dp
 
     /**
      * One step smaller than normal body size for `[quote]` and inline reply
