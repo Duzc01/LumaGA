@@ -2,6 +2,7 @@ package com.bugenzhao.mnga.ui.screens.prefs
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -36,6 +37,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.bugenzhao.mnga.App
+import com.bugenzhao.mnga.protos.datamodel.Forum
 import com.bugenzhao.mnga.protos.datamodel.PostContent as PostContentProto
 import com.bugenzhao.mnga.protos.datamodel.Span
 import com.bugenzhao.mnga.protos.datamodel.Subject
@@ -43,6 +45,7 @@ import com.bugenzhao.mnga.protos.datamodel.Topic
 import com.bugenzhao.mnga.protos.datamodel.UserName
 import com.bugenzhao.mnga.ui.components.GroupedList
 import com.bugenzhao.mnga.ui.post.PostContent
+import com.bugenzhao.mnga.ui.screens.forumlist.ForumGridCell
 import com.bugenzhao.mnga.ui.screens.topiclist.TopicRow
 import com.bugenzhao.mnga.ui.theme.FontScale
 import com.bugenzhao.mnga.util.L
@@ -59,13 +62,17 @@ fun FontSizeSettingsScreen(onDismiss: () -> Unit) {
     val prefs = App.prefs
     val rawTopicPercent by prefs.topicListFontScalePercent.flow.collectAsState()
     val rawPostPercent by prefs.postContentFontScalePercent.flow.collectAsState()
+    val rawGridPercent by prefs.forumGridScalePercent.flow.collectAsState()
     val topicPercent = FontScale.normalizePercent(rawTopicPercent)
     val postPercent = FontScale.normalizePercent(rawPostPercent)
+    val gridPercent = FontScale.normalizePercent(rawGridPercent)
     val topicScale = FontScale.scaleFactor(topicPercent)
     val postScale = FontScale.scaleFactor(postPercent)
+    val gridScale = FontScale.scaleFactor(gridPercent)
 
     val isModified = topicPercent != FontScale.DEFAULT_PERCENT ||
-        postPercent != FontScale.DEFAULT_PERCENT
+        postPercent != FontScale.DEFAULT_PERCENT ||
+        gridPercent != FontScale.DEFAULT_PERCENT
 
     val previewTopic = remember(context) {
         val nowSeconds = System.currentTimeMillis() / 1000L
@@ -113,6 +120,14 @@ fun FontSizeSettingsScreen(onDismiss: () -> Unit) {
             .build()
     }
 
+    val previewForums = remember(context) {
+        listOf("Font Preview Forum", "Font Preview Forum 2", "Font Preview Forum 3").map { key ->
+            Forum.newBuilder()
+                .setName(L.str(context, key))
+                .build()
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -130,6 +145,7 @@ fun FontSizeSettingsScreen(onDismiss: () -> Unit) {
                         onClick = {
                             prefs.topicListFontScalePercent.value = FontScale.DEFAULT_PERCENT
                             prefs.postContentFontScalePercent.value = FontScale.DEFAULT_PERCENT
+                            prefs.forumGridScalePercent.value = FontScale.DEFAULT_PERCENT
                         },
                         enabled = isModified,
                     ) {
@@ -201,6 +217,45 @@ fun FontSizeSettingsScreen(onDismiss: () -> Unit) {
                 }
             }
 
+            item(key = "forum-grid-font") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SectionLabel(L.str(context, "Forum Grid Font Size"))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            previewForums.forEach { forum ->
+                                Box(Modifier.weight(1f)) {
+                                    ForumGridCell(
+                                        forum = forum,
+                                        editMode = false,
+                                        onClick = {},
+                                        onLongClick = null,
+                                        onRemove = {},
+                                        gridScale = gridScale,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    FontScaleSliderCard(
+                        percent = gridPercent,
+                        baseSp = FontScale.FORUM_GRID_LABEL_BASE_SP,
+                        baseDp = FontScale.FORUM_GRID_ICON_BASE_DP,
+                        onPercentChange = { next ->
+                            prefs.forumGridScalePercent.value = next
+                        },
+                    )
+                }
+            }
+
             item(key = "font-size-footer") {
                 Text(
                     L.str(context, "Font Size Footer"),
@@ -228,18 +283,22 @@ private fun FontScaleSliderCard(
     percent: Int,
     baseSp: Float,
     onPercentChange: (Int) -> Unit,
+    baseDp: Float? = null,
 ) {
     val context = LocalContext.current
-    val resolvedSp = (baseSp * FontScale.scaleFactor(percent) * 10f).roundToInt() / 10f
-    val spLabel = if (resolvedSp % 1f == 0f) {
-        "${resolvedSp.toInt()}sp"
-    } else {
-        "${resolvedSp}sp"
+    fun formatSize(value: Float, unit: String): String {
+        val rounded = (value * 10f).roundToInt() / 10f
+        return if (rounded % 1f == 0f) "${rounded.toInt()}$unit" else "${rounded}$unit"
     }
+    val scale = FontScale.scaleFactor(percent)
+    val sizeLabel = listOfNotNull(
+        formatSize(baseSp * scale, "sp"),
+        baseDp?.let { formatSize(it * scale, "dp") },
+    ).joinToString(" · ")
     val valueText = if (percent == FontScale.DEFAULT_PERCENT) {
-        "${L.str(context, "Standard")} · $percent% ($spLabel)"
+        "${L.str(context, "Standard")} · $percent% ($sizeLabel)"
     } else {
-        "$percent% ($spLabel)"
+        "$percent% ($sizeLabel)"
     }
 
     GroupedList {

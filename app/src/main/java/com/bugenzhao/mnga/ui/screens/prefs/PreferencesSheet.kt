@@ -115,6 +115,7 @@ fun PreferencesSheet(onDismiss: () -> Unit, navigator: Navigator? = null) {
     val themeColorRaw by prefs.themeColorRaw.flow.collectAsState()
     val topicListFontScalePercent by prefs.topicListFontScalePercent.flow.collectAsState()
     val postContentFontScalePercent by prefs.postContentFontScalePercent.flow.collectAsState()
+    val forumGridScalePercent by prefs.forumGridScalePercent.flow.collectAsState()
     val alwaysPortrait by prefs.alwaysPortraitOnPhone.flow.collectAsState()
     val useInAppSafari by prefs.useInAppSafari.flow.collectAsState()
     val alwaysShareImageAsFile by prefs.alwaysShareImageAsFile.flow.collectAsState()
@@ -243,6 +244,7 @@ fun PreferencesSheet(onDismiss: () -> Unit, navigator: Navigator? = null) {
                             context,
                             topicListPercent = FontScale.normalizePercent(topicListFontScalePercent),
                             postContentPercent = FontScale.normalizePercent(postContentFontScalePercent),
+                            forumGridPercent = FontScale.normalizePercent(forumGridScalePercent),
                         ),
                         onClick = { pushScreen(Route.FontSizeSettings) },
                     )
@@ -747,14 +749,22 @@ private fun fontSizeSummaryLabel(
     context: android.content.Context,
     topicListPercent: Int,
     postContentPercent: Int,
+    forumGridPercent: Int = FontScale.DEFAULT_PERCENT,
 ): String = when {
     topicListPercent == FontScale.DEFAULT_PERCENT &&
-        postContentPercent == FontScale.DEFAULT_PERCENT ->
+        postContentPercent == FontScale.DEFAULT_PERCENT &&
+        forumGridPercent == FontScale.DEFAULT_PERCENT ->
         L.str(context, "Standard")
-    topicListPercent == postContentPercent ->
+    topicListPercent == postContentPercent &&
+        (forumGridPercent == FontScale.DEFAULT_PERCENT || forumGridPercent == topicListPercent) ->
         "$topicListPercent%"
-    else ->
-        "${L.str(context, "Topic List Short")} $topicListPercent% · ${L.str(context, "Post Short")} $postContentPercent%"
+    else -> buildList {
+        add("${L.str(context, "Topic List Short")} $topicListPercent%")
+        add("${L.str(context, "Post Short")} $postContentPercent%")
+        if (forumGridPercent != FontScale.DEFAULT_PERCENT) {
+            add("${L.str(context, "Grid Short")} $forumGridPercent%")
+        }
+    }.joinToString(" · ")
 }
 
 private fun orderLabel(context: android.content.Context, order: TopicListOrder): String =
