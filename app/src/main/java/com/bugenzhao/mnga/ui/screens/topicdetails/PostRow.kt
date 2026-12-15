@@ -11,6 +11,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -515,6 +517,7 @@ private fun PostRowAvatar(
  * Author name plus the mute / thread-author indicators. Tapping toggles the
  * raw id, long-pressing opens the profile.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PostRowUserName(
     post: Post,
@@ -529,10 +532,13 @@ private fun PostRowUserName(
     val showRegDate = App.prefs.postRowShowUserRegDate.flow.collectAsState().value
     var showId by remember(post.id) { mutableStateOf(false) }
 
-    Row(
+    // FlowRow：标签（(OP)、注册时间）跟在用户名后面，放不下时换到下一行，
+    // 不挤压用户名（单行 Row 里固定宽度的标签会把名字挤到只剩省略号）。
+    FlowRow(
         modifier,
-        verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         val name = user?.name
         val displayed = when {
@@ -551,12 +557,10 @@ private fun PostRowUserName(
             } else {
                 MaterialTheme.colorScheme.onSurface
             },
-            modifier = Modifier
-                .weight(1f, fill = false)
-                .combinedClickable(
-                    onClick = { showId = !showId },
-                    onLongClick = { user?.let { action?.showUserProfile?.value = it } },
-                ),
+            modifier = Modifier.combinedClickable(
+                onClick = { showId = !showId },
+                onLongClick = { user?.let { action?.showUserProfile?.value = it } },
+            ),
         )
 
         if (user?.mute == true) {
