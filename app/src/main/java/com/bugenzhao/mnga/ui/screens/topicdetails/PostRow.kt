@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,8 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.DevicesOther
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Link
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Person
@@ -60,6 +64,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,7 +112,6 @@ import com.bugenzhao.mnga.ui.post.ContentActions
 import com.bugenzhao.mnga.ui.post.ContentEnv
 import com.bugenzhao.mnga.ui.post.PostContent
 import com.bugenzhao.mnga.ui.post.PostFontSize
-import com.bugenzhao.mnga.ui.post.QuoteView
 import com.bugenzhao.mnga.util.DateFormatters
 import com.bugenzhao.mnga.util.Haptics
 import com.bugenzhao.mnga.util.L
@@ -304,15 +308,7 @@ fun PostRow(
                 } == true
             }
             if (visibleComments.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row {
-                    Spacer(Modifier.width(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (comment in visibleComments) {
-                            PostCommentRow(comment = comment)
-                        }
-                    }
-                }
+                CommentSection(comments = visibleComments, postId = post.id)
             }
 
             if (showSignature) {
@@ -763,7 +759,64 @@ private fun deviceIcon(device: Device): ImageVector = when (device) {
 
 // region Comments
 
-/** Inline reply (comment) row: drops the first 3 metadata spans. */
+/**
+ * 楼中楼评论区：整体是一个圆角容器，内部每条评论是一个气泡；点按头部可整体
+ * 收起/展开（状态随 LazyColumn 的 item key 保存，滚出屏幕再回来仍保持）。
+ */
+@Composable
+private fun CommentSection(comments: List<Post>, postId: PostId) {
+    val context = LocalContext.current
+    var expanded by rememberSaveable(postId.tid, postId.pid) { mutableStateOf(true) }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(horizontal = 2.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.ChatBubbleOutline,
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    L.str(context, "Comments (%lld)", comments.size),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.weight(1f))
+                Icon(
+                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (expanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (comment in comments) {
+                        PostCommentRow(comment = comment)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Inline reply (comment) bubble: drops the first 3 metadata spans. */
 @Composable
 fun PostCommentRow(comment: Post) {
     val spans = comment.content.spansList
@@ -774,16 +827,20 @@ fun PostCommentRow(comment: Post) {
         comment.content
     }
 
-    Column(
-        Modifier.padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PostRowUserView(post = comment, user = null, isAuthor = false)
-            Spacer(Modifier.weight(1f))
-            DateTimeText(timestampSeconds = comment.postDate)
-        }
-        QuoteView(fullWidth = false) {
+        Column(
+            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PostRowUserView(post = comment, user = null, isAuthor = false)
+                Spacer(Modifier.weight(1f))
+                DateTimeText(timestampSeconds = comment.postDate)
+            }
             PostContent(
                 content = content,
                 env = ContentEnv(inQuote = true),

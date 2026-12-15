@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,8 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
@@ -69,6 +72,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -76,12 +80,16 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -257,6 +265,9 @@ fun TopicDetailsScreen(
     var jumpSelectorMode by remember { mutableStateOf(TopicJumpSelectorMode.FLOOR) }
     val maxFloor = (response?.topic ?: topic).repliesNum
 
+    // 热门回复整体收起/展开：默认展开；定位到已折叠的热评时会自动展开。
+    var hotRepliesCollapsed by rememberSaveable(route) { mutableStateOf(false) }
+
     // Reply chain / quoted replies overlays.
     val replyChain by action.showingReplyChain.collectAsState()
     val quotedReplies by action.showingQuotedReplies.collectAsState()
@@ -332,11 +343,12 @@ fun TopicDetailsScreen(
     }
 
     // Scroll targets from the action model.
-    val rows = remember(visibleItems, visibleFirst, response, atForum, onlyPostId) {
+    val rows = remember(visibleItems, visibleFirst, response, atForum, onlyPostId, hotRepliesCollapsed) {
         buildRows(
             items = visibleItems,
             first = visibleFirst,
             showTail = shouldShowTailSection(dataSource, state, response, onlyPostId != null),
+            hotCollapsed = hotRepliesCollapsed,
         )
     }
     val currentRows by rememberUpdatedState(rows)
@@ -384,8 +396,18 @@ fun TopicDetailsScreen(
         action.scrollToPid.collect { pid ->
             if (pid != null) {
                 val index = rows.indexOfFirst { it.pid == pid }
-                if (index >= 0) listState.animateScrollToItem(index)
-                action.scrollToPid.value = null
+                if (index >= 0) {
+                    listState.animateScrollToItem(index)
+                    action.scrollToPid.value = null
+                } else if (hotRepliesCollapsed &&
+                    visibleFirst?.hotRepliesList?.any { it.id.pid == pid } == true
+                ) {
+                    // 目标在已折叠的热门回复里：展开后本 effect 随 rows 重启，
+                    // StateFlow 会重新发出同一个 pid，届时再滚动。
+                    hotRepliesCollapsed = false
+                } else {
+                    action.scrollToPid.value = null
+                }
             }
         }
     }
@@ -968,6 +990,8 @@ fun TopicDetailsScreen(
                                 dataSource = dataSource,
                                 currentViewingFloor = currentViewingFloor,
                                 onPostAction = onPostAction,
+                                hotCollapsed = hotRepliesCollapsed,
+                                onToggleHotReplies = { hotRepliesCollapsed = !hotRepliesCollapsed },
                                 onLoadNewReplies = {
                                     dataSource.reloadLastPage(evenIfNotLoaded = true) {
                                         Haptics.vibrate(context, Haptics.NotificationType.SUCCESS)
@@ -1140,26 +1164,20 @@ sealed interface RowSpec {
         override val key: String = "header"
     }
 
-    /** Opens the hot-reply band: the flame marker over [count] replies. */
-    data class HotHeader(val count: Int) : RowSpec {
+    /** Opens the hot-reply card: the flame marker over [count] replies. */
+    data class HotHeader(val count: Int, val collapsed: Boolean = false) : RowSpec {
         override val key: String = "hot_header"
         override val paintsOwnEdges: Boolean = true
     }
 
     /**
-     * A hot reply, [index] of [count] — its place in the band, so the row can
-     * paint its slice of the one rail that fades down the whole block.
+     * A hot reply, the last one marked so each row can paint its slice of the
+     * single rounded card the whole block sits in.
      */
-    data class HotReply(val post: Post, val index: Int, val count: Int) : RowSpec {
+    data class HotReply(val post: Post, val isLast: Boolean) : RowSpec {
         override val key: String = "hot_${post.id.pid}"
         override val pid: String get() = post.id.pid
         override val paintsOwnEdges: Boolean = true
-
-        val isLast: Boolean get() = index == count - 1
-
-        /** The rail's opacity where this row starts, then where it ends. */
-        val railFrom: Float get() = 1f - index.toFloat() / count
-        val railTo: Float get() = 1f - (index + 1).toFloat() / count
     }
 
     data class Reply(val post: Post) : RowSpec {
@@ -1177,12 +1195,15 @@ private fun buildRows(
     items: List<Post>,
     first: Post?,
     showTail: Boolean,
+    hotCollapsed: Boolean = false,
 ): List<RowSpec> {
     val rows = mutableListOf<RowSpec>(RowSpec.Header)
     first?.hotRepliesList?.takeIf { it.isNotEmpty() }?.let { hot ->
-        rows += RowSpec.HotHeader(hot.size)
-        hot.forEachIndexed { index, post ->
-            rows += RowSpec.HotReply(post, index = index, count = hot.size)
+        rows += RowSpec.HotHeader(hot.size, collapsed = hotCollapsed)
+        if (!hotCollapsed) {
+            hot.forEachIndexed { index, post ->
+                rows += RowSpec.HotReply(post, isLast = index == hot.lastIndex)
+            }
         }
     }
 
@@ -1313,6 +1334,8 @@ private fun TopicDetailsRow(
     dataSource: com.bugenzhao.mnga.model.PagingDataSource<TopicDetailsResponse, Post>,
     currentViewingFloor: CurrentViewingFloor,
     onPostAction: ((action: String, post: Post) -> Unit)?,
+    hotCollapsed: Boolean,
+    onToggleHotReplies: () -> Unit,
     onLoadNewReplies: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -1342,12 +1365,16 @@ private fun TopicDetailsRow(
             }
         }
 
-        is RowSpec.HotHeader -> HotBandHeader(count = row.count)
+        is RowSpec.HotHeader -> HotBandHeader(
+            count = row.count,
+            collapsed = row.collapsed,
+            onToggle = onToggleHotReplies,
+        )
 
         is RowSpec.HotReply -> Box(
-            Modifier.hotBand(
-                railFrom = row.railFrom,
-                railTo = row.railTo,
+            Modifier.hotBandCard(
+                topRounded = false,
+                bottomRounded = row.isLast,
                 separated = !row.isLast,
             ),
         ) {
@@ -1362,10 +1389,10 @@ private fun TopicDetailsRow(
                 onPostAction = onPostAction,
                 onNavigateAuthorOnly = { navigateAuthorOnly(action, it) },
                 modifier = Modifier.padding(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = HotCardInset + HotCardInnerPadding,
+                    end = HotCardInset + HotCardInnerPadding,
                     top = 10.dp,
-                    bottom = if (row.isLast) 14.dp else 12.dp,
+                    bottom = if (row.isLast) 12.dp else 10.dp,
                 ),
             )
         }
@@ -1406,52 +1433,56 @@ private fun TopicDetailsRow(
 
 // region Hot-reply band
 
-/** Width of the ember rail down the hot band's left edge. */
-private val HotRailWidth = 3.dp
+/**
+ * 热门回复区圆角卡片的几何参数：外边距与楼中楼评论区一致（正文列在 16dp 行内边距
+ * 之外还有 2dp），内部再留 [HotCardInnerPadding]，圆角同为 14dp。
+ */
+private val HotCardInset = 18.dp
+private val HotCardInnerPadding = 12.dp
+private val HotCardRadius = 14.dp
 
 /**
- * The warm band a hot-reply row sits on: a soft heat wash over the otherwise
- * white stream, an inset hairline between rows, and — down the left edge — this
- * row's slice of a single rail that burns opaque at the top of the block and
- * fades to nothing by its end, the way the replies themselves cool off as they
- * go. [railFrom] and [railTo] are that rail's opacity where the row starts and
- * where it ends; row *n*'s [railTo] is row *n+1*'s [railFrom], so the segments
- * join without a seam. The wash lifting is the block's only closing edge —
- * nothing is ruled off against the numbered floors that follow.
+ * The rounded card a hot-reply row sits on: one continuous rounded rectangle
+ * across the whole block, warm-tinted so it reads apart from the neutral
+ * comment card. Each row paints only its own slice — the first row rounds the
+ * top, the last rounds the bottom, middle rows stay square on both sides; the
+ * rounded ends that fall outside the row are clipped away, so neighbouring
+ * rows join without a seam. A hairline separates replies inside the card.
  */
 @Composable
-private fun Modifier.hotBand(
-    railFrom: Float = 1f,
-    railTo: Float = 1f,
-    separated: Boolean = false,
+private fun Modifier.hotBandCard(
+    topRounded: Boolean,
+    bottomRounded: Boolean,
+    separated: Boolean,
 ): Modifier {
     val heat = hotAccentColor()
-    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    // Dark surfaces swallow a tint, so the wash there is twice as strong.
-    val wash = heat.copy(alpha = if (dark) 0.10f else 0.05f)
+    val surface = MaterialTheme.colorScheme.surface
+    val dark = surface.luminance() < 0.5f
+    // 在 surface 底色上叠一层热色：浅色主题淡暖，深色主题加浓，与评论区的中性底色区分。
+    val cardColor = lerp(surface, heat, if (dark) 0.20f else 0.12f)
     return this
         .fillMaxWidth()
         .drawBehind {
-            drawRect(wash)
-
-            // Both stops are a *heat* — the tail is transparent orange, never
-            // transparent black, which the unpremultiplied blend would gray.
-            val rail = HotRailWidth.toPx()
-            drawRect(
-                brush = Brush.verticalGradient(
-                    listOf(heat.copy(alpha = railFrom), heat.copy(alpha = railTo)),
-                    startY = 0f,
-                    endY = size.height,
-                ),
-                size = Size(rail, size.height),
-            )
-
+            val inset = HotCardInset.toPx()
+            val radius = HotCardRadius.toPx()
+            val width = (size.width - inset * 2).coerceAtLeast(0f)
+            val extend = radius * 2f
+            val top = if (topRounded) 0f else -extend
+            val bottom = if (bottomRounded) size.height else size.height + extend
+            clipRect {
+                drawRoundRect(
+                    color = cardColor,
+                    topLeft = Offset(inset, top),
+                    size = Size(width, bottom - top),
+                    cornerRadius = CornerRadius(radius, radius),
+                )
+            }
             if (separated) {
-                val inset = 16.dp.toPx()
+                val lineInset = HotCardInnerPadding.toPx()
                 drawLine(
-                    color = heat.copy(alpha = 0.2f),
-                    start = Offset(inset, size.height),
-                    end = Offset(size.width - inset, size.height),
+                    color = heat.copy(alpha = 0.22f),
+                    start = Offset(inset + lineInset, size.height),
+                    end = Offset(size.width - inset - lineInset, size.height),
                     strokeWidth = 1f,
                 )
             }
@@ -1459,51 +1490,82 @@ private fun Modifier.hotBand(
 }
 
 /**
- * Opens the hot-reply band: a flame, the label, how many replies made the cut,
- * and a hairline that fades out to the right the way an editorial rule does.
+ * Opens the hot-reply card: a flame, the label, how many replies made the cut,
+ * a hairline that fades out to the right, and the collapse chevron. The whole
+ * row toggles the block.
  */
 @Composable
-private fun HotBandHeader(count: Int) {
+private fun HotBandHeader(
+    count: Int,
+    collapsed: Boolean,
+    onToggle: () -> Unit,
+) {
     val context = LocalContext.current
     val heat = hotAccentColor()
-    Row(
+    val cardShape = if (collapsed) {
+        RoundedCornerShape(HotCardRadius)
+    } else {
+        RoundedCornerShape(topStart = HotCardRadius, topEnd = HotCardRadius)
+    }
+    Box(
         Modifier
-            .hotBand()
-            .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .fillMaxWidth()
+            .hotBandCard(topRounded = true, bottomRounded = collapsed, separated = false),
     ) {
-        Icon(
-            Icons.Filled.LocalFireDepartment,
-            contentDescription = null,
-            modifier = Modifier.size(15.dp),
-            tint = heat,
-        )
-        Spacer(Modifier.width(5.dp))
-        Text(
-            L.str(context, "Hot Replies"),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = heat,
-        )
-        if (count > 1) {
-            Spacer(Modifier.width(6.dp))
+        Row(
+            Modifier
+                .padding(horizontal = HotCardInset)
+                .fillMaxWidth()
+                .clip(cardShape)
+                .clickable(onClick = onToggle)
+                .padding(
+                    start = HotCardInnerPadding,
+                    end = HotCardInnerPadding,
+                    top = 10.dp,
+                    bottom = 8.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                Icons.Filled.LocalFireDepartment,
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = heat,
+            )
+            Spacer(Modifier.width(5.dp))
             Text(
-                count.toString(),
-                style = MaterialTheme.typography.labelSmall,
-                color = heat.copy(alpha = 0.6f),
+                L.str(context, "Hot Replies"),
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = heat,
+            )
+            if (count > 1) {
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    count.toString(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = heat.copy(alpha = 0.6f),
+                )
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(heat.copy(alpha = 0.3f), heat.copy(alpha = 0f)),
+                        )
+                    ),
+            )
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                if (collapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+                tint = heat,
             )
         }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .weight(1f)
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(heat.copy(alpha = 0.3f), heat.copy(alpha = 0f)),
-                    )
-                ),
-        )
     }
 }
 

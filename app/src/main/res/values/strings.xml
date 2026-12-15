@@ -449,5 +449,6 @@
     <string name="font_preview_post_quote">Quoted replies scale proportionally alongside post body text.</string>
     <string name="font_preview_post_body">Post body text and line spacing adjust automatically with the selected scale so long threads remain easy to read.</string>
     <string name="font_preview_post_code">codeBlock(fontScale = 1.0)</string>
+    <string name="comments_d">Comments (%lld)</string>
     <string name="app_name">LumaGA</string>
 </resources>
