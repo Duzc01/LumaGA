@@ -450,5 +450,6 @@ object StringsMap {
         "Font Preview Post Quote" to "font_preview_post_quote",
         "Font Preview Post Body" to "font_preview_post_body",
         "Font Preview Post Code" to "font_preview_post_code",
+        "Comments" to "comments",
     )
 }

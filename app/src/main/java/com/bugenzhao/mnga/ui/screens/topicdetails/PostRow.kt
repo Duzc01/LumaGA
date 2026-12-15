@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.PhoneIphone
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.FormatQuote
 import androidx.compose.material.icons.outlined.Person
@@ -60,6 +62,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,12 +105,12 @@ import com.bugenzhao.mnga.protos.service.PostVoteResponse
 import com.bugenzhao.mnga.storage.BlockWordsStorage
 import com.bugenzhao.mnga.ui.components.AvatarImage
 import com.bugenzhao.mnga.ui.components.DateTimeText
+import com.bugenzhao.mnga.ui.components.hotAccentColor
 import com.bugenzhao.mnga.ui.post.AttachmentsView
 import com.bugenzhao.mnga.ui.post.ContentActions
 import com.bugenzhao.mnga.ui.post.ContentEnv
 import com.bugenzhao.mnga.ui.post.PostContent
 import com.bugenzhao.mnga.ui.post.PostFontSize
-import com.bugenzhao.mnga.ui.post.QuoteView
 import com.bugenzhao.mnga.util.DateFormatters
 import com.bugenzhao.mnga.util.Haptics
 import com.bugenzhao.mnga.util.L
@@ -304,15 +307,7 @@ fun PostRow(
                 } == true
             }
             if (visibleComments.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                Row {
-                    Spacer(Modifier.width(6.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        for (comment in visibleComments) {
-                            PostCommentRow(comment = comment)
-                        }
-                    }
-                }
+                CommentSection(comments = visibleComments, postId = post.id)
             }
 
             if (showSignature) {
@@ -763,9 +758,45 @@ private fun deviceIcon(device: Device): ImageVector = when (device) {
 
 // region Comments
 
+/**
+ * 楼中楼评论区：与热门回复卡片同构的圆角容器（仅背景色为中性的 surfaceVariant
+ * 以示区分），内部每条评论不再单独包气泡，条目之间用细线分隔；点按头部可整体
+ * 收起/展开（状态随 LazyColumn 的 item key 保存，滚出屏幕再回来仍保持）。
+ */
+@Composable
+private fun CommentSection(comments: List<Post>, postId: PostId) {
+    val context = LocalContext.current
+    var expanded by rememberSaveable(postId.tid, postId.pid) { mutableStateOf(true) }
+    val accent = hotAccentColor()
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(ReplyBandRadius),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Column(Modifier.fillMaxWidth()) {
+            ReplyBandHeader(
+                icon = Icons.Outlined.ChatBubbleOutline,
+                title = L.str(context, "Comments"),
+                count = comments.size.takeIf { it > 1 },
+                accent = accent,
+                collapsed = !expanded,
+                shape = replyBandCardShape(!expanded),
+                onToggle = { expanded = !expanded },
+            )
+            if (expanded) {
+                comments.forEachIndexed { index, comment ->
+                    if (index > 0) ReplyBandDivider(accent = accent)
+                    PostCommentRow(comment = comment, isLast = index == comments.lastIndex)
+                }
+            }
+        }
+    }
+}
+
 /** Inline reply (comment) row: drops the first 3 metadata spans. */
 @Composable
-fun PostCommentRow(comment: Post) {
+fun PostCommentRow(comment: Post, isLast: Boolean = true) {
     val spans = comment.content.spansList
     val realSpans = if (spans.size > 3) spans.drop(3) else spans
     val content = if (realSpans !== spans) {
@@ -775,7 +806,14 @@ fun PostCommentRow(comment: Post) {
     }
 
     Column(
-        Modifier.padding(vertical = 2.dp),
+        Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ReplyBandInnerPadding,
+                end = ReplyBandInnerPadding,
+                top = 10.dp,
+                bottom = if (isLast) 12.dp else 10.dp,
+            ),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -783,13 +821,11 @@ fun PostCommentRow(comment: Post) {
             Spacer(Modifier.weight(1f))
             DateTimeText(timestampSeconds = comment.postDate)
         }
-        QuoteView(fullWidth = false) {
-            PostContent(
-                content = content,
-                env = ContentEnv(inQuote = true),
-                fontSize = PostFontSize.SMALL,
-            )
-        }
+        PostContent(
+            content = content,
+            env = ContentEnv(inQuote = true),
+            fontSize = PostFontSize.SMALL,
+        )
     }
 }
 
