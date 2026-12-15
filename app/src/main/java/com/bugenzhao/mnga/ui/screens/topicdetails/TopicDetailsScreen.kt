@@ -29,8 +29,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
@@ -85,7 +83,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1389,8 +1386,8 @@ private fun TopicDetailsRow(
                 onPostAction = onPostAction,
                 onNavigateAuthorOnly = { navigateAuthorOnly(action, it) },
                 modifier = Modifier.padding(
-                    start = HotCardInset + HotCardInnerPadding,
-                    end = HotCardInset + HotCardInnerPadding,
+                    start = ReplyBandInset + ReplyBandInnerPadding,
+                    end = ReplyBandInset + ReplyBandInnerPadding,
                     top = 10.dp,
                     bottom = if (row.isLast) 12.dp else 10.dp,
                 ),
@@ -1434,14 +1431,6 @@ private fun TopicDetailsRow(
 // region Hot-reply band
 
 /**
- * 热门回复区圆角卡片的几何参数：外边距与楼中楼评论区一致（正文列在 16dp 行内边距
- * 之外还有 2dp），内部再留 [HotCardInnerPadding]，圆角同为 14dp。
- */
-private val HotCardInset = 18.dp
-private val HotCardInnerPadding = 12.dp
-private val HotCardRadius = 14.dp
-
-/**
  * The rounded card a hot-reply row sits on: one continuous rounded rectangle
  * across the whole block, warm-tinted so it reads apart from the neutral
  * comment card. Each row paints only its own slice — the first row rounds the
@@ -1463,8 +1452,8 @@ private fun Modifier.hotBandCard(
     return this
         .fillMaxWidth()
         .drawBehind {
-            val inset = HotCardInset.toPx()
-            val radius = HotCardRadius.toPx()
+            val inset = ReplyBandInset.toPx()
+            val radius = ReplyBandRadius.toPx()
             val width = (size.width - inset * 2).coerceAtLeast(0f)
             val extend = radius * 2f
             val top = if (topRounded) 0f else -extend
@@ -1478,7 +1467,7 @@ private fun Modifier.hotBandCard(
                 )
             }
             if (separated) {
-                val lineInset = HotCardInnerPadding.toPx()
+                val lineInset = ReplyBandInnerPadding.toPx()
                 drawLine(
                     color = heat.copy(alpha = 0.22f),
                     start = Offset(inset + lineInset, size.height),
@@ -1502,70 +1491,21 @@ private fun HotBandHeader(
 ) {
     val context = LocalContext.current
     val heat = hotAccentColor()
-    val cardShape = if (collapsed) {
-        RoundedCornerShape(HotCardRadius)
-    } else {
-        RoundedCornerShape(topStart = HotCardRadius, topEnd = HotCardRadius)
-    }
     Box(
         Modifier
             .fillMaxWidth()
             .hotBandCard(topRounded = true, bottomRounded = collapsed, separated = false),
     ) {
-        Row(
-            Modifier
-                .padding(horizontal = HotCardInset)
-                .fillMaxWidth()
-                .clip(cardShape)
-                .clickable(onClick = onToggle)
-                .padding(
-                    start = HotCardInnerPadding,
-                    end = HotCardInnerPadding,
-                    top = 10.dp,
-                    bottom = 8.dp,
-                ),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                Icons.Filled.LocalFireDepartment,
-                contentDescription = null,
-                modifier = Modifier.size(15.dp),
-                tint = heat,
-            )
-            Spacer(Modifier.width(5.dp))
-            Text(
-                L.str(context, "Hot Replies"),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = heat,
-            )
-            if (count > 1) {
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    count.toString(),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = heat.copy(alpha = 0.6f),
-                )
-            }
-            Spacer(Modifier.width(10.dp))
-            Box(
-                Modifier
-                    .weight(1f)
-                    .height(1.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(heat.copy(alpha = 0.3f), heat.copy(alpha = 0f)),
-                        )
-                    ),
-            )
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                if (collapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-                tint = heat,
-            )
-        }
+        ReplyBandHeader(
+            icon = Icons.Filled.LocalFireDepartment,
+            title = L.str(context, "Hot Replies"),
+            count = count.takeIf { it > 1 },
+            accent = heat,
+            collapsed = collapsed,
+            shape = replyBandCardShape(collapsed),
+            onToggle = onToggle,
+            modifier = Modifier.padding(horizontal = ReplyBandInset),
+        )
     }
 }
 

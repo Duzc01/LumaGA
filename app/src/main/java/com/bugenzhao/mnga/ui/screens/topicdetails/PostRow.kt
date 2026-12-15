@@ -24,8 +24,6 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.DevicesOther
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Link
@@ -107,6 +105,7 @@ import com.bugenzhao.mnga.protos.service.PostVoteResponse
 import com.bugenzhao.mnga.storage.BlockWordsStorage
 import com.bugenzhao.mnga.ui.components.AvatarImage
 import com.bugenzhao.mnga.ui.components.DateTimeText
+import com.bugenzhao.mnga.ui.components.hotAccentColor
 import com.bugenzhao.mnga.ui.post.AttachmentsView
 import com.bugenzhao.mnga.ui.post.ContentActions
 import com.bugenzhao.mnga.ui.post.ContentEnv
@@ -760,65 +759,44 @@ private fun deviceIcon(device: Device): ImageVector = when (device) {
 // region Comments
 
 /**
- * 楼中楼评论区：整体是一个圆角容器，内部每条评论是一个气泡；点按头部可整体
+ * 楼中楼评论区：与热门回复卡片同构的圆角容器（仅背景色为中性的 surfaceVariant
+ * 以示区分），内部每条评论不再单独包气泡，条目之间用细线分隔；点按头部可整体
  * 收起/展开（状态随 LazyColumn 的 item key 保存，滚出屏幕再回来仍保持）。
  */
 @Composable
 private fun CommentSection(comments: List<Post>, postId: PostId) {
     val context = LocalContext.current
     var expanded by rememberSaveable(postId.tid, postId.pid) { mutableStateOf(true) }
+    val accent = hotAccentColor()
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(ReplyBandRadius),
         color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
-        ) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { expanded = !expanded }
-                    .padding(horizontal = 2.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    Icons.Outlined.ChatBubbleOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(14.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    L.str(context, "Comments (%lld)", comments.size),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.weight(1f))
-                Icon(
-                    if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+        Column(Modifier.fillMaxWidth()) {
+            ReplyBandHeader(
+                icon = Icons.Outlined.ChatBubbleOutline,
+                title = L.str(context, "Comments"),
+                count = comments.size.takeIf { it > 1 },
+                accent = accent,
+                collapsed = !expanded,
+                shape = replyBandCardShape(!expanded),
+                onToggle = { expanded = !expanded },
+            )
             if (expanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (comment in comments) {
-                        PostCommentRow(comment = comment)
-                    }
+                comments.forEachIndexed { index, comment ->
+                    if (index > 0) ReplyBandDivider(accent = accent)
+                    PostCommentRow(comment = comment, isLast = index == comments.lastIndex)
                 }
             }
         }
     }
 }
 
-/** Inline reply (comment) bubble: drops the first 3 metadata spans. */
+/** Inline reply (comment) row: drops the first 3 metadata spans. */
 @Composable
-fun PostCommentRow(comment: Post) {
+fun PostCommentRow(comment: Post, isLast: Boolean = true) {
     val spans = comment.content.spansList
     val realSpans = if (spans.size > 3) spans.drop(3) else spans
     val content = if (realSpans !== spans) {
@@ -827,26 +805,27 @@ fun PostCommentRow(comment: Post) {
         comment.content
     }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        color = MaterialTheme.colorScheme.surface,
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(
+                start = ReplyBandInnerPadding,
+                end = ReplyBandInnerPadding,
+                top = 10.dp,
+                bottom = if (isLast) 12.dp else 10.dp,
+            ),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(
-            Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                PostRowUserView(post = comment, user = null, isAuthor = false)
-                Spacer(Modifier.weight(1f))
-                DateTimeText(timestampSeconds = comment.postDate)
-            }
-            PostContent(
-                content = content,
-                env = ContentEnv(inQuote = true),
-                fontSize = PostFontSize.SMALL,
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PostRowUserView(post = comment, user = null, isAuthor = false)
+            Spacer(Modifier.weight(1f))
+            DateTimeText(timestampSeconds = comment.postDate)
         }
+        PostContent(
+            content = content,
+            env = ContentEnv(inQuote = true),
+            fontSize = PostFontSize.SMALL,
+        )
     }
 }
 
