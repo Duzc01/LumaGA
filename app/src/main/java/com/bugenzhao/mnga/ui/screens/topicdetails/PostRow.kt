@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,7 +109,6 @@ import com.bugenzhao.mnga.ui.post.ContentEnv
 import com.bugenzhao.mnga.ui.post.PostContent
 import com.bugenzhao.mnga.ui.post.PostFontSize
 import com.bugenzhao.mnga.ui.post.QuoteView
-import com.bugenzhao.mnga.util.DateFormatters
 import com.bugenzhao.mnga.util.Haptics
 import com.bugenzhao.mnga.util.L
 import java.util.Date
@@ -435,8 +435,6 @@ private fun PostRowHeader(
     isAuthor: Boolean,
     action: TopicDetailsActionModel?,
 ) {
-    val showRegDate = App.prefs.postRowShowUserRegDate.flow.collectAsState().value
-
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -458,7 +456,7 @@ private fun PostRowHeader(
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 if (user != null && !user.name.isAnonymous()) {
-                    UserDetailsLine(user = user, showRegDate = showRegDate)
+                    UserDetailsLine(user = user)
                 }
                 Spacer(Modifier.weight(1f))
                 PostRowFloor(post = post)
@@ -528,6 +526,7 @@ private fun PostRowUserName(
 ) {
     val context = LocalContext.current
     val showAuthorIndicator = App.prefs.postRowShowAuthorIndicator.flow.collectAsState().value
+    val showRegDate = App.prefs.postRowShowUserRegDate.flow.collectAsState().value
     var showId by remember(post.id) { mutableStateOf(false) }
 
     Row(
@@ -576,6 +575,32 @@ private fun PostRowUserName(
                 maxLines = 1,
             )
         }
+        if (showRegDate && user != null && user.regDate > 0 && !user.name.isAnonymous()) {
+            JoinedTag(regDate = user.regDate)
+        }
+    }
+}
+
+/**
+ * 注册时间标签：跟在用户名后面，带「注册」前缀，避免和帖子右侧的发帖时间混淆。
+ */
+@Composable
+private fun JoinedTag(regDate: Long) {
+    val context = LocalContext.current
+    val dateText = remember(regDate, context) {
+        android.text.format.DateFormat.getLongDateFormat(context).format(Date(regDate * 1000))
+    }
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+    ) {
+        Text(
+            L.str(context, "Joined %@", dateText),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+        )
     }
 }
 
@@ -603,7 +628,7 @@ fun PostRowUserView(
 }
 
 @Composable
-private fun UserDetailsLine(user: User, showRegDate: Boolean) {
+private fun UserDetailsLine(user: User) {
     val context = LocalContext.current
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
@@ -625,13 +650,6 @@ private fun UserDetailsLine(user: User, showRegDate: Boolean) {
                 secondary
             },
         )
-        if (showRegDate && user.regDate > 0) {
-            Text(
-                DateFormatters.detailed(context, Date(user.regDate * 1000)).substringBefore(' '),
-                style = MaterialTheme.typography.labelMedium,
-                color = secondary,
-            )
-        }
         if (user.ipLocation.isNotEmpty()) {
             Text(
                 user.ipLocation,
